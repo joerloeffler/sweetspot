@@ -3,12 +3,11 @@
 sweetspot.py
 
 Detect N-glycosylation sequons in PDB/mmCIF/FASTA and write inputs for:
-  - RFAA / RF3-style RoseTTAFold-All-Atom
   - AlphaFold3
   - Boltz2
   - ESMFold/ESM2 protein-only FASTA
 
-AF3/Boltz2/RFAA outputs are aggregate jobs: one input file contains all detected
+AF3/Boltz2 outputs are aggregate jobs: one input file contains all detected
 N-glycosylation sites, each with its own glycan ligand.
 
 Usage:
@@ -18,7 +17,6 @@ Usage:
   python sweetspot.py -f protein.pdb -m boltz2 -g man9
   python sweetspot.py -f protein.fasta -m boltz2 --multimer 2 -g man5
   python sweetspot.py -f complex.fasta -m boltz2 --complex
-  python sweetspot.py -f protein.pdb -m rfaa --rfaa-glycan-sdf glycan.sdf
 """
 
 from __future__ import annotations
@@ -221,15 +219,16 @@ GLYCAN_SANITIZER_NAME = "sanitize_linked_glycans.py"
 
 def parse_args():
     p = argparse.ArgumentParser(
-        description="Detect N-glycosylation sites and generate AF3/Boltz2/RFAA/ESM inputs."
+        description="Detect N-glycosylation sites and generate AF3/Boltz2/ESM inputs."
     )
     p.add_argument("-f", "--file", help="Input PDB/mmCIF or FASTA file.")
     p.add_argument(
         "-m",
         "--model",
-        default="rfaa",
+        default="boltz2",
         choices=["rfaa", "rf3", "rosettafold_all_atom", "af3", "boltz2", "esm", "esmfold", "esm2", "all"],
-        help="Backend input to generate. Default: rfaa.",
+        metavar="{af3,boltz2,esm,all}",
+        help="Backend input to generate. Default: boltz2.",
     )
     p.add_argument(
         "-g",
@@ -249,22 +248,19 @@ def parse_args():
         "--glycan-sdf",
         dest="rfaa_glycan_sdf",
         default="glycan.sdf",
-        help=(
-            "Merged glycan SDF for RFAA/RF3-style covalent input. "
-            "If it exists, it is copied next to each rfaa.yaml."
-        ),
+        help=argparse.SUPPRESS,
     )
     p.add_argument(
         "--rfaa-link-atom-index",
         type=int,
         default=1,
-        help="1-indexed atom in the merged RFAA glycan SDF that bonds to ASN ND2. Default: 1.",
+        help=argparse.SUPPRESS,
     )
     p.add_argument(
         "--rfaa-link-chirality",
         default="CW",
         choices=["CW", "CCW", "null"],
-        help="RFAA chirality field for the glycan link atom. Default follows the RFAA glycan example: CW.",
+        help=argparse.SUPPRESS,
     )
     p.add_argument(
         "-o",
@@ -630,7 +626,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(
         description="Condense predictor-emitted CCD glycans into GLYCAM/OpenMM-ready linked glycans."
     )
-    parser.add_argument("input_pdb", help="Boltz/AF3/RFAA PDB to sanitize.")
+    parser.add_argument("input_pdb", help="Boltz/AF3 PDB to sanitize.")
     parser.add_argument("-m", "--manifest", default="linked_glycans.json", help="Linked glycan manifest from sweetspot.py.")
     parser.add_argument("-o", "--output", required=True, help="Sanitized PDB path.")
     args = parser.parse_args()
@@ -1143,7 +1139,7 @@ def main():
     if model in {"boltz2", "all"}:
         written.extend(write_boltz2(chains, sites, glycan, args.tree, root / "boltz2", infile.stem, preset_name))
 
-    if model in {"rfaa", "all"}:
+    if model == "rfaa":
         written.extend(
             write_rfaa(
                 chains,
@@ -1173,7 +1169,7 @@ def main():
     if preset_name:
         print(f"  Glycan preset used: {preset_name} ({'-'.join(glycan)}).")
     print("  AF3/Boltz2 glycan atom names should be checked against CCD definitions.")
-    print("  RFAA covalent glycans need one merged SDF; the CCD glycan string is only metadata there.")
+
 
 
 if __name__ == "__main__":

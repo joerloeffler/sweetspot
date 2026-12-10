@@ -469,6 +469,9 @@ def backend_entities(
             "id": chain_ids[0] if len(chain_ids) == 1 else chain_ids,
             "sequence": protein["sequence"],
         }
+        if af3:
+            # Supplied MSAs and sequence-only inputs must not trigger template searches.
+            body["templates"] = []
         if protein["modifications"]:
             if af3:
                 body["modifications"] = [
@@ -515,8 +518,16 @@ def write_backend_input(jobdir: Path, resolved: dict[str, Any]) -> str:
             raise ConfigError("Boltz2 preparation requires PyYAML: pip install pyyaml")
         path = jobdir / "input.yaml"
     elif backend == "alphafold3":
+        entities = backend_entities(resolved, af3=True)
+        for entity in entities:
+            chain = next(iter(entity.values()))["id"]
+            if not re.fullmatch(r"[A-Z]+", chain):
+                raise ConfigError(f"Local AF3 chain IDs must contain uppercase letters only: {chain!r}")
+        seed = resolved["prediction"]["seed"]
+        if type(seed) is not int or not 0 <= seed <= 2**32 - 1:
+            raise ConfigError("Local AF3 seed must be a 32-bit unsigned integer")
         payload = {"name": resolved["name"], "modelSeeds": [resolved["prediction"]["seed"]],
-                   "sequences": backend_entities(resolved, af3=True),
+                   "sequences": entities,
                    "bondedAtomPairs": [[x["atom1"], x["atom2"]] for x in resolved["bonds"]],
                    "dialect": "alphafold3", "version": 3}
         path = jobdir / "alphafold3_input.json"
@@ -546,14 +557,60 @@ def merged_submission(submission: dict[str, Any], backend: str) -> dict[str, Any
     """Merge common submission values with optional per-backend overrides."""
     result = {key: value for key, value in submission.items() if key != "backends"}
     override = submission.get("backends", {}).get(backend, {})
-    for section in ("slurm", "environment"):
-        merged = dict(result.get(section, {}))
-        merged.update(override.get(section, {}))
-        result[section] = merged
-    return result
+    return merge_settings(result, override)
+
+
+def validate_submission(submission: dict[str, Any]) -> None:
+    """Validate deployment profiles without adding preparation dependencies."""
+    def fail(where: str) -> None:
+        raise ConfigError(f"Invalid submission profile: {where}")
+
+    def section(profile: dict[str, Any], where: str, root: bool = False) -> None:
+        allowed = {"slurm", "environment", "workflow_defaults"} | ({"backends"} if root else set())
+        if not isinstance(profile, dict) or set(profile) - allowed:
+            fail(f"{where}: expected an object with fields {sorted(allowed)}")
+        for name in ("slurm", "environment", "workflow_defaults"):
+            if name in profile and not isinstance(profile[name], dict):
+                fail(f"{where}.{name}: expected an object")
+        integers = {"cpus_per_task", "nodes"}
+        for key, value in profile.get("slurm", {}).items():
+            if not re.fullmatch(r"[a-z][a-z0-9_-]*", key):
+                fail(f"{where}.slurm.{key}: invalid directive name")
+            if key in integers:
+                if type(value) is not int or value < 1:
+                    fail(f"{where}.slurm.{key}: expected a positive integer")
+            elif value is not None and not isinstance(value, (str, int, float, bool)):
+                fail(f"{where}.slurm.{key}: expected a scalar or null")
+            if isinstance(value, str) and any(c in value for c in "\r\n\x00"):
+                fail(f"{where}.slurm.{key}: multiline values are not supported")
+        env = profile.get("environment", {})
+        if set(env) - {"shell", "python", "variables", "setup"}:
+            fail(f"{where}.environment: unknown field")
+        for key in ("shell", "python"):
+            if key in env and (not isinstance(env[key], str) or not env[key]):
+                fail(f"{where}.environment.{key}: expected a nonempty string")
+        setup = env.get("setup", [])
+        if not isinstance(setup, list) or any(not isinstance(x, str) for x in setup):
+            fail(f"{where}.environment.setup: expected an array of strings")
+        variables = env.get("variables", {})
+        if not isinstance(variables, dict):
+            fail(f"{where}.environment.variables: expected an object")
+        for key, value in variables.items():
+            if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", key) or not isinstance(value, (str, int, float, bool)):
+                fail(f"{where}.environment.variables.{key}: invalid name or value")
+        if root:
+            backends = profile.get("backends", {})
+            if not isinstance(backends, dict):
+                fail("backends: expected an object")
+            for backend, override in backends.items():
+                if backend not in BACKENDS:
+                    fail(f"backends.{backend}: unknown backend")
+                section(override, f"backends.{backend}")
+    section(submission, "submission", root=True)
 
 
 def make_sbatch(submission: dict[str, Any], backend: str) -> str:
+    validate_submission(submission)
     submission = merged_submission(submission, backend)
     slurm = submission.get("slurm", submission)
     mapping = [
@@ -563,9 +620,18 @@ def make_sbatch(submission: dict[str, Any], backend: str) -> str:
         ("output", "output"), ("account", "account"), ("qos", "qos"),
     ]
     lines = ["#!/bin/bash"]
-    for key, directive in mapping:
-        value = slurm.get(key)
-        if value is not None and value != "":
+    aliases = dict(mapping)
+    emitted = set()
+    for key, value in slurm.items():
+        directive = aliases.get(key, key.replace("_", "-"))
+        if directive in emitted:
+            raise ConfigError(f"Duplicate Slurm directive: {directive}")
+        emitted.add(directive)
+        if value is None or value is False or value == "":
+            continue
+        if value is True:
+            lines.append(f"#SBATCH --{directive}")
+        else:
             lines.append(f"#SBATCH --{directive}={value}")
     lines.extend(["", "set -euo pipefail", "", 'JOBDIR="${SLURM_SUBMIT_DIR:-$(cd "$(dirname "$0")" && pwd)}"', 'cd "$JOBDIR"'])
     env = submission.get("environment", {})
@@ -587,12 +653,15 @@ def prepare(settings_path: Path, submission_path: Path | None, jobdir: Path) -> 
     settings_path = settings_path.resolve()
     user_settings = read_json(settings_path)
     submission = read_json(submission_path.resolve()) if submission_path else {}
+    validate_submission(submission)
     backend_cfg = user_settings.get("backend", {})
     backend = backend_cfg if isinstance(backend_cfg, str) else backend_cfg.get("name")
     defaults = submission.get("workflow_defaults", {})
     backend_defaults = submission.get("backends", {}).get(backend, {}).get("workflow_defaults", {})
     settings = merge_settings(merge_settings({}, defaults), backend_defaults)
     mergeable_user_settings = dict(user_settings)
+    if isinstance(mergeable_user_settings.get("backend"), str):
+        mergeable_user_settings["backend"] = {"name": mergeable_user_settings["backend"]}
     mergeable_user_settings.setdefault("name", settings_path.stem)
     if isinstance(mergeable_user_settings.get("msa"), str):
         mergeable_user_settings["msa"] = {"source": mergeable_user_settings["msa"]}
@@ -616,7 +685,32 @@ def prepare(settings_path: Path, submission_path: Path | None, jobdir: Path) -> 
             else:
                 for item in resolved["msa_plan"]:
                     handle.write(f">{item['representative']}\n{item['sequence']}\n")
-    shutil.copy2(Path(__file__).resolve(), jobdir / "workflow.py")
+    # Preserve source inputs so profile refresh also works after moving a job.
+    portable_settings = json.loads(json.dumps(user_settings))
+    input_dir = jobdir / "source_inputs"
+    def snapshot_inputs(value: Any) -> None:
+        if isinstance(value, dict):
+            for key, item in value.items():
+                if key in {"fasta", "smiles_file"} and isinstance(item, str):
+                    source = resolve_path(settings_path.parent, item).resolve()
+                    input_dir.mkdir(exist_ok=True)
+                    target = input_dir / f"{len(list(input_dir.iterdir()))}_{source.name}"
+                    # Existing snapshots can be reused during an in-place refresh.
+                    if source.parent == input_dir.resolve():
+                        target = source
+                    else:
+                        shutil.copy2(source, target)
+                    value[key] = str(Path("source_inputs") / target.name)
+                else:
+                    snapshot_inputs(item)
+        elif isinstance(value, list):
+            for item in value:
+                snapshot_inputs(item)
+    snapshot_inputs(portable_settings)
+    write_json(jobdir / "reprepare_settings.json", portable_settings)
+    runner = jobdir / "workflow.py"
+    if Path(__file__).resolve() != runner.resolve():
+        shutil.copy2(Path(__file__).resolve(), runner)
     sbatch = jobdir / "run.sbatch"
     sbatch.write_text(make_sbatch(submission, resolved["backend"]))
     sbatch.chmod(0o755)
@@ -747,7 +841,12 @@ def run_af3(jobdir: Path, resolved: dict[str, Any]) -> None:
 
 def resolve_cached_esm_model(repo: str, extra_roots: list[str] | None = None) -> str:
     """Prefer a complete local Hugging Face snapshot, including the site cache."""
-    roots = [Path(os.environ.get("HF_HOME", "/var/tmp/hf_cache")), Path("/z/bio/caches/esmfold2/hf_cache")]
+    roots = []
+    for key in ("HF_HUB_CACHE", "HUGGINGFACE_HUB_CACHE", "TRANSFORMERS_CACHE"):
+        if os.environ.get(key):
+            roots.append(Path(os.environ[key]).expanduser())
+    hf_home = Path(os.environ.get("HF_HOME", str(Path.home() / ".cache/huggingface"))).expanduser()
+    roots.extend([hf_home / "hub", hf_home])
     roots.extend(Path(x) for x in (extra_roots or []))
     variants = {repo}
     if "/" in repo:
@@ -915,6 +1014,9 @@ def main() -> None:
               "--settings, then repository root)"),
     )
     prep.add_argument("--outdir", required=True, type=Path)
+    refresh = sub.add_parser("refresh", help="Regenerate a prepared job with a changed cluster profile")
+    refresh.add_argument("--job-dir", required=True, type=Path)
+    refresh.add_argument("--submission", type=Path, help="Default: submission.json in the job")
     run = sub.add_parser("run", help="Run a prepared job locally or inside Slurm")
     run.add_argument("--job-dir", required=True, type=Path)
     args = parser.parse_args()
@@ -924,6 +1026,12 @@ def main() -> None:
             if submission is None:
                 submission = default_submission_path(args.settings)
             prepare(args.settings, submission, args.outdir.resolve())
+        elif args.command == "refresh":
+            jobdir = args.job_dir.resolve()
+            settings = jobdir / "reprepare_settings.json"
+            if not settings.is_file():
+                raise ConfigError("This older job has no input snapshot; prepare it again from its original settings")
+            prepare(settings, args.submission or jobdir / "submission.json", jobdir)
         else:
             run_job(args.job_dir)
     except (ConfigError, ValueError) as exc:

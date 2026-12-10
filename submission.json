@@ -29,14 +29,31 @@
   },
   "backends": {
     "boltz2": {
-      "slurm": {"job_name": "boltz2"}
+      "slurm": {
+        "job_name": "boltz2"
+      }
     },
     "esmfold2": {
       "workflow_defaults": {
-        "msa": {"tmp_directory": "/var/tmp/esmfold2/msa", "max_sequences": 256},
-        "prediction": {"num_loops": 20, "sampling_steps": 100, "max_parallel_samples": 1}
+        "msa": {
+          "tmp_directory": "/var/tmp/esmfold2/msa",
+          "max_sequences": 256
+        },
+        "prediction": {
+          "num_loops": 20,
+          "sampling_steps": 100,
+          "max_parallel_samples": 1
+        },
+        "backend": {
+          "name": "esmfold2",
+          "model_cache_roots": [
+            "/z/bio/caches/esmfold2/hf_cache"
+          ]
+        }
       },
-      "slurm": {"job_name": "esmfold2"},
+      "slurm": {
+        "job_name": "esmfold2"
+      },
       "environment": {
         "python": "/z/bio/biotools/esm_biohub/scripts/run_python.sh",
         "variables": {
@@ -50,7 +67,9 @@
           "PYTHONNOUSERSITE": "1",
           "PYTHONUNBUFFERED": "1"
         },
-        "setup": ["mkdir -p /var/tmp/hf_cache /var/tmp/checkpoints /var/tmp/esmfold2/msa"]
+        "setup": [
+          "mkdir -p /var/tmp/hf_cache /var/tmp/checkpoints /var/tmp/esmfold2/msa"
+        ]
       }
     }
   }

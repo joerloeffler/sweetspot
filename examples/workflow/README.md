@@ -21,6 +21,7 @@ The examples cover:
 7. `07_trimer_man5.json`: homotrimer with Man5 and a single reused local MSA.
 8. `08_ncaa_auto_x.json`: two `X` residues mapped, in order, to AIB and NLE.
 9. `09_ncaa_explicit_complex.json`: four explicitly positioned NCAAs across two chains.
+10. `10_af3_local_man9.json`: native local AF3 JSON with branched Man9, AIB, ligands, and magnesium.
 
 These sequences are deliberately short configuration examples, not biological
 benchmarks. Inspect each generated `resolved_settings.json` and predictor input

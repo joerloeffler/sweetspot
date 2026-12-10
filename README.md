@@ -27,6 +27,93 @@ Prediction environments and model data are backend-specific and are not
 installed by Sweetspot. A reusable cluster profile can activate those
 environments in the generated Slurm job.
 
+## Optional Streamlit dashboard
+
+The dashboard runs locally or as a hub-launched app and provides an alternative
+to editing JSON by hand. It uses
+the same preparation code as the CLI, with the repository's existing
+`submission.json` loaded by default.
+
+```bash
+python -m venv .venv
+source .venv/bin/activate
+pip install -r requirements-dashboard.txt
+streamlit run dashboard.py
+```
+
+Open the local URL printed by Streamlit (usually `http://127.0.0.1:8501`).
+The interface includes protein sequences or FASTA paths, chain copies,
+glycosylation, backend/alignment selection, prediction controls, and Slurm
+resource controls. JSON editors expose every job/profile option, including
+NCAAs, site exclusions, ligands, ions, environment setup, MSA paths, and backend
+overrides. Load example recipes, import job JSON, and switch cluster profiles
+by file path or upload. Uploaded jobs resolve relative input paths against the
+**Input files directory** on the machine running the dashboard.
+
+Review the generated predictor input, effective settings, and `run.sbatch`,
+then download a portable prepared-job ZIP or prepare into a new local directory.
+ZIPs include source-input snapshots and an empty `msas/` directory for local
+alignment runs. Export job and profile JSON separately to reuse them with the
+CLI. Edits remain in the session until exported or prepared; the repository's
+default profile is never overwritten. Preparation does not run environment
+setup, prediction, or `sbatch`. Refreshing the browser can reset session edits,
+so export configurations you want to keep.
+
+The dark theme uses the noble-gas colors from the
+[Jmol CPK element palette](https://jmol.sourceforge.net/jscolors/): helium ice,
+neon pale blue, argon cyan, krypton teal, xenon deep teal, and radon slate.
+
+Run the optional dashboard interaction tests after installing its requirements:
+
+```bash
+python -m unittest test_dashboard -v
+```
+
+### AppHub launch
+
+The same launcher works from a shared Python environment or with `uv`. It
+starts headlessly, changes into the repository so the app theme is loaded,
+and preserves the process ID for the hub's stop/restart controls.
+
+Shared Python environment (install `requirements-dashboard.txt` once):
+
+```bash
+/path/to/python /path/to/sweetspot/launch_dashboard.py
+```
+
+Alternatively, `uv` reads the launcher's inline dependency metadata and manages
+its own environment:
+
+```bash
+uv run /path/to/sweetspot/launch_dashboard.py
+```
+
+Launch options are independent of the environment manager:
+
+| Setting | Argument | Environment variable | Default |
+| --- | --- | --- | --- |
+| Listening port | `--port` | `PORT`, then `STREAMLIT_SERVER_PORT` | `8501` |
+| Bind address | `--address` | `STREAMLIT_SERVER_ADDRESS` | `127.0.0.1` |
+| Proxy URL prefix | `--base-url-path` | `STREAMLIT_SERVER_BASE_URL_PATH` | Empty |
+
+For example, a hub assigning port 8765 and routing through `/apps/sweetspot`
+can launch either command with:
+
+```bash
+python launch_dashboard.py --port 8765 --base-url-path apps/sweetspot
+# Or:
+uv run launch_dashboard.py --port 8765 --base-url-path apps/sweetspot
+```
+
+Set `--address 0.0.0.0` when the hub connects over a container or host network
+rather than loopback. The reverse proxy must support WebSockets and forward
+the configured prefix. Streamlit's
+[server configuration reference](https://docs.streamlit.io/develop/api-reference/configuration/config.toml)
+describes these options. The exact app registration and proxy configuration
+belong to the AppHub platform; no platform-specific registration is included.
+FASTA/SMILES paths and saved job directories refer to the app server's filesystem;
+sequence pasting and ZIP downloads work without shared filesystem access.
+
 ## Install prediction backends with Mamba or Conda
 
 Use separate environments for Boltz2 and ESMFold2. The backend projects
@@ -140,6 +227,49 @@ cd path/to/prepared_job
 sbatch run.sbatch
 ```
 
+### Moving between clusters
+
+Keep scientific job settings unchanged and select the target cluster profile:
+
+```bash
+python sweetspot_workflow.py prepare --settings job.json \
+  --submission profiles/other-cluster.json --outdir prepared_job
+```
+
+Slurm keys use long option names, with underscores converted to hyphens.
+The existing `memory` alias produces `--mem`. Additional options such as
+`gpus`, `constraint`, and `reservation` pass through to Slurm. Use `true`
+for a flag without a value, and `false`, `null`, or an empty string to omit
+an option. Backend overrides can therefore disable an inherited `gres` or
+`nodelist` with `null`. Slurm validates option availability on the target cluster;
+Sweetspot validates profile structure, directive names, and scalar values.
+
+Backend environment variables merge with common variables; backend values win.
+An explicit backend `setup` list **replaces** the shared setup list (an empty
+list disables shared setup). This keeps backend activation commands independent.
+Generated scripts use Bash; `environment.shell` sets the exported `SHELL`
+variable. ESM cache locations come from environment variables and
+`workflow_defaults.backend.model_cache_roots`; the default profile retains the
+existing site cache path.
+
+Prepared files capture the selected profile. After editing a prepared job's
+`submission.json`, regenerate its wrapper and resolved settings with:
+
+```bash
+python sweetspot_workflow.py refresh --job-dir prepared_job
+# Or select a different cluster profile:
+python sweetspot_workflow.py refresh --job-dir prepared_job \
+  --submission profiles/other-cluster.json
+```
+
+New jobs include `reprepare_settings.json` and copies of referenced FASTA/SMILES
+files in `source_inputs/`, allowing refresh after moving the directory. Refresh
+requires the Sweetspot source installation and its preparation dependencies;
+the copied runner can still execute predictions independently. Older jobs must
+be prepared again from their original inputs. Refresh preserves existing MSAs
+and results; use a fresh output directory when changing alignment policy or
+when you need a clean prediction run. Refresh only while the job is idle.
+
 ### Prepared job files
 
 | File | Purpose |
@@ -177,6 +307,38 @@ established cluster pipeline. Identical copies reuse the same alignment. These
 independent MSAs are unpaired; use Boltz2's MSA server when paired interface
 information is important. Explicit paired local mode requires an MMseqs
 database with the necessary taxonomy data.
+
+## AlphaFold 3 local installation
+
+AF3 generation targets the **local AlphaFold 3 codebase**, using a single JSON
+object with `"dialect": "alphafold3"`, `"version": 3`, and explicit `modelSeeds`.
+This differs from AlphaFold Server's top-level list and `alphafoldserver` dialect.
+Version 3 remains supported by the upstream parser and supports external MSA
+paths. See the [official AF3 input specification](https://github.com/google-deepmind/alphafold3/blob/main/docs/input.md).
+
+```bash
+python sweetspot_workflow.py prepare \
+  --settings examples/workflow/10_af3_local_man9.json \
+  --outdir dev/af3_smoke/workflow
+```
+
+The generated `alphafold3_input.json` represents glycans as multi-CCD ligands
+with explicit `bondedAtomPairs`, ions as CCD ligands, and protein modifications
+as `ptmType` / one-based `ptmPosition`. The example includes branched Man9,
+a modified binder, CCD and SMILES ligands, and magnesium.
+
+`align: false` writes empty paired and unpaired MSAs. `align: "local"` writes
+`unpairedMsaPath` relative to the JSON file; the workflow generates those A3M
+files before invoking AF3. Both modes explicitly set `templates: []` to disable
+template search. These settings control the locally installed program; AF3
+jobs are never uploaded to AlphaFold Server. The legacy `sweetspot.py -m af3`
+also emits the native dialect, but leaves MSA/template generation to local AF3.
+
+Set AF3 installation paths in `submission.json`, for example under
+`backends.alphafold3.workflow_defaults.backend` using `name: "alphafold3"`,
+`executable`, `model_dir`, and `db_dir`. Configure its environment under
+`backends.alphafold3.environment`. The default profile retains the existing
+cluster settings; AF3 software and weights must be installed separately.
 
 ## Glycosylation
 

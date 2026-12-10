@@ -3,21 +3,39 @@
   "$id": "https://sweetspot.local/schemas/submission.schema.json",
   "title": "Sweetspot Slurm submission profile",
   "type": "object",
-  "required": ["slurm"],
   "properties": {
-    "slurm": {"$ref": "#/$defs/slurm"},
-    "environment": {"$ref": "#/$defs/environment"},
-    "workflow_defaults": {"type": "object"},
+    "slurm": {
+      "$ref": "#/$defs/slurm"
+    },
+    "environment": {
+      "$ref": "#/$defs/environment"
+    },
+    "workflow_defaults": {
+      "type": "object"
+    },
     "backends": {
       "type": "object",
       "additionalProperties": {
         "type": "object",
         "properties": {
-          "slurm": {"$ref": "#/$defs/slurm"},
-          "environment": {"$ref": "#/$defs/environment"},
-          "workflow_defaults": {"type": "object"}
+          "slurm": {
+            "$ref": "#/$defs/slurm"
+          },
+          "environment": {
+            "$ref": "#/$defs/environment"
+          },
+          "workflow_defaults": {
+            "type": "object"
+          }
         },
         "additionalProperties": false
+      },
+      "propertyNames": {
+        "enum": [
+          "boltz2",
+          "esmfold2",
+          "alphafold3"
+        ]
       }
     }
   },
@@ -25,28 +43,132 @@
     "slurm": {
       "type": "object",
       "properties": {
-        "job_name": {"type": "string"},
-        "cpus_per_task": {"type": "integer", "minimum": 1},
-        "nodes": {"type": "integer", "minimum": 1},
-        "memory": {"type": "string"},
-        "partition": {"type": "string"},
-        "gres": {"type": ["string", "null"]},
-        "nodelist": {"type": ["string", "null"]},
-        "exclude": {"type": ["string", "null"]},
-        "time": {"type": ["string", "null"]},
-        "output": {"type": ["string", "null"]},
-        "account": {"type": ["string", "null"]},
-        "qos": {"type": ["string", "null"]}
+        "job_name": {
+          "type": [
+            "string",
+            "number",
+            "boolean",
+            "null"
+          ]
+        },
+        "cpus_per_task": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "nodes": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "memory": {
+          "type": [
+            "string",
+            "number",
+            "boolean",
+            "null"
+          ]
+        },
+        "partition": {
+          "type": [
+            "string",
+            "number",
+            "boolean",
+            "null"
+          ]
+        },
+        "gres": {
+          "type": [
+            "string",
+            "number",
+            "boolean",
+            "null"
+          ]
+        },
+        "nodelist": {
+          "type": [
+            "string",
+            "number",
+            "boolean",
+            "null"
+          ]
+        },
+        "exclude": {
+          "type": [
+            "string",
+            "number",
+            "boolean",
+            "null"
+          ]
+        },
+        "time": {
+          "type": [
+            "string",
+            "number",
+            "boolean",
+            "null"
+          ]
+        },
+        "output": {
+          "type": [
+            "string",
+            "number",
+            "boolean",
+            "null"
+          ]
+        },
+        "account": {
+          "type": [
+            "string",
+            "number",
+            "boolean",
+            "null"
+          ]
+        },
+        "qos": {
+          "type": [
+            "string",
+            "number",
+            "boolean",
+            "null"
+          ]
+        }
       },
-      "additionalProperties": false
+      "additionalProperties": {
+        "type": [
+          "string",
+          "number",
+          "boolean",
+          "null"
+        ]
+      },
+      "propertyNames": {
+        "pattern": "^[a-z][a-z0-9_-]*$"
+      }
     },
     "environment": {
       "type": "object",
       "properties": {
-        "shell": {"type": "string"},
-        "python": {"type": "string"},
-        "variables": {"type": "object", "additionalProperties": {"type": ["string", "number", "boolean"]}},
-        "setup": {"type": "array", "items": {"type": "string"}}
+        "shell": {
+          "type": "string"
+        },
+        "python": {
+          "type": "string"
+        },
+        "variables": {
+          "type": "object",
+          "additionalProperties": {
+            "type": [
+              "string",
+              "number",
+              "boolean"
+            ]
+          }
+        },
+        "setup": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
       },
       "additionalProperties": false
     }

@@ -1,0 +1,207 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sweetspot — Developer Workflow</title>
+  <style>
+    :root { --bg:#0d1117; --panel:#161b22; --line:#30363d; --text:#e6edf3; --muted:#8b949e; --green:#3fb950; --blue:#58a6ff; --orange:#d29922; --pink:#f778ba; }
+    * { box-sizing:border-box; }
+    body { margin:0; background:var(--bg); color:var(--text); font:14px/1.55 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; }
+    main { width:min(1180px,calc(100% - 32px)); margin:auto; padding:50px 0 80px; }
+    h1,h2,h3 { font-family:Inter,ui-sans-serif,system-ui,sans-serif; letter-spacing:-.025em; }
+    h1 { margin:0; font-size:clamp(38px,6vw,72px); }
+    h2 { margin:64px 0 20px; font-size:30px; border-bottom:1px solid var(--line); padding-bottom:12px; }
+    h3 { margin:0 0 8px; font-size:18px; }
+    p { color:var(--muted); }
+    code { color:#a5d6ff; }
+    .label { color:var(--green); font-weight:800; text-transform:uppercase; letter-spacing:.12em; }
+    .lead { max-width:850px; font:20px/1.55 Inter,ui-sans-serif,system-ui,sans-serif; }
+    .meta { display:flex; flex-wrap:wrap; gap:8px; margin-top:25px; }
+    .meta span { border:1px solid var(--line); border-radius:6px; padding:6px 9px; color:var(--muted); background:var(--panel); }
+    .diagram { display:grid; grid-template-columns:1fr 44px 1fr 44px 1fr; align-items:stretch; gap:8px; margin:26px 0; }
+    .node { padding:18px; border:1px solid var(--line); border-radius:8px; background:var(--panel); }
+    .node strong { display:block; color:var(--blue); margin-bottom:7px; }
+    .arrow { display:grid; place-items:center; color:var(--green); font-size:24px; }
+    .grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px; }
+    .grid.three { grid-template-columns:repeat(3,minmax(0,1fr)); }
+    .card { border:1px solid var(--line); border-radius:8px; background:var(--panel); padding:18px; }
+    .card p { margin-bottom:0; }
+    pre { overflow:auto; padding:18px; border:1px solid var(--line); border-radius:8px; background:#010409; color:#c9d1d9; }
+    .tree { white-space:pre; color:#c9d1d9; }
+    .sequence { counter-reset:step; display:grid; gap:0; }
+    .step { position:relative; margin-left:22px; padding:0 0 26px 30px; border-left:2px solid var(--line); }
+    .step:last-child { border-left-color:transparent; }
+    .step:before { counter-increment:step; content:counter(step); position:absolute; left:-15px; top:-2px; display:grid; place-items:center; width:28px; height:28px; border-radius:50%; background:var(--bg); border:2px solid var(--green); color:var(--green); font-weight:bold; }
+    .step strong { color:var(--text); }
+    table { width:100%; border-collapse:collapse; border:1px solid var(--line); background:var(--panel); }
+    th,td { padding:12px 14px; border-bottom:1px solid var(--line); text-align:left; vertical-align:top; }
+    th { color:var(--blue); background:#0d1117; }
+    td { color:var(--muted); }
+    td:first-child { color:var(--text); }
+    .warn { border-left:4px solid var(--orange); padding:12px 16px; background:rgba(210,153,34,.08); color:var(--muted); }
+    .ok { color:var(--green); } .pink { color:var(--pink); }
+    footer { margin-top:70px; padding-top:20px; border-top:1px solid var(--line); color:var(--muted); }
+    @media(max-width:800px) { .diagram,.grid,.grid.three { grid-template-columns:1fr; } .arrow { transform:rotate(90deg); } }
+    @media print { body { background:white; color:#111; } .node,.card,pre,table { background:white; color:#111; } section { break-inside:avoid; } }
+  </style>
+</head>
+<body>
+<main>
+  <header>
+    <div class="label">developer architecture // v1</div>
+    <h1>Sweetspot workflow</h1>
+    <p class="lead">A dependency-light preparation layer that normalizes molecular intent, produces native predictor inputs, and packages an immutable job for local or Slurm execution.</p>
+    <div class="meta"><span>entry: sweetspot_workflow.py</span><span>config: JSON</span><span>runtime: Python</span><span>scheduler: Slurm</span><span>backends: 3</span></div>
+  </header>
+
+  <section>
+    <h2>01 // system boundary</h2>
+    <div class="diagram">
+      <div class="node"><strong>USER SPACE</strong>FASTA / SMILES<br>job settings JSON<br>optional explicit sites / NCAAs</div>
+      <div class="arrow">→</div>
+      <div class="node"><strong>SWEETSPOT</strong>validate → normalize → resolve<br>expand entities + bonds<br>translate backend schema</div>
+      <div class="arrow">→</div>
+      <div class="node"><strong>EXECUTION SPACE</strong>Boltz2 / ESMFold2 / AF3<br>local process or Slurm<br>CIF + confidence outputs</div>
+    </div>
+  </section>
+
+  <section>
+    <h2>02 // source modules</h2>
+    <div class="grid three">
+      <article class="card"><h3><code>sweetspot_workflow.py</code></h3><p>Primary preparation and execution program. Contains backend adapters and portable runtime.</p></article>
+      <article class="card"><h3><code>sweetspot.py</code></h3><p>Sequence/PDB parsing, sequon detection, glycan presets, bond construction, and legacy CLI.</p></article>
+      <article class="card"><h3><code>submission.json</code></h3><p>Default deployment profile: Slurm, environment, caches, local MSA tools, backend overrides.</p></article>
+      <article class="card"><h3><code>schemas/</code></h3><p>Versioned JSON contracts for scientific settings and deployment profiles.</p></article>
+      <article class="card"><h3><code>examples/workflow/</code></h3><p>Source-only configurations covering supported entity and backend combinations.</p></article>
+      <article class="card"><h3><code>test_workflow.py</code></h3><p>Dependency-light unit tests for normalization, translation, commands, and edge cases.</p></article>
+    </div>
+  </section>
+
+  <section>
+    <h2>03 // configuration resolution</h2>
+    <pre>effective_settings = merge(
+    submission.workflow_defaults,
+    submission.backends[backend].workflow_defaults,
+    user_settings,                     # highest priority
+)
+
+submission_path = first_existing(
+    explicit_cli_path,
+    settings_directory / "submission.json",
+    repository_root / "submission.json",
+)</pre>
+    <div class="grid">
+      <article class="card"><h3>Scientific settings</h3><p>Backend, proteins, copies/chains, glycosylation, ligands, ions, alignment policy, diffusion parameters.</p></article>
+      <article class="card"><h3>Deployment settings</h3><p>Slurm resources, environment setup, executable paths, caches, MSA databases, temporary directories.</p></article>
+    </div>
+  </section>
+
+  <section>
+    <h2>04 // prepare sequence</h2>
+    <div class="sequence">
+      <div class="step"><strong>Read + merge configuration</strong><p>Parse JSON, select backend, apply common and backend-specific defaults.</p></div>
+      <div class="step"><strong>Resolve protein entities</strong><p>Parse FASTA, allocate unique chain IDs, expand copies, validate sequences.</p></div>
+      <div class="step"><strong>Resolve chemistry</strong><p>Map X placeholders to CCD modifications; parse ligands and explicit ions.</p></div>
+      <div class="step"><strong>Expand glycans</strong><p>Detect or select sequons, expand Man5/Man9 or CCD notation, generate atom-level bonds.</p></div>
+      <div class="step"><strong>Plan alignment</strong><p>Choose local/server/none, deduplicate identical sequences, assign expected MSA paths.</p></div>
+      <div class="step"><strong>Translate backend input</strong><p>Emit native Boltz YAML, AF3 JSON, or internal ESMFold2 JSON.</p></div>
+      <div class="step"><strong>Package job</strong><p>Write resolved state, copy portable workflow, and generate <code>run.sbatch</code>.</p></div>
+    </div>
+  </section>
+
+  <section>
+    <h2>05 // resolved entity graph</h2>
+    <pre>protein A ── sequence + modifications + MSA
+    │
+    ├── ND2 @ ASN-64 ── C1 glycan C [NAG, NAG, MAN...]
+    ├── ND2 @ ASN-103 ─ C1 glycan D [NAG, NAG, MAN...]
+    └── ND2 @ ASN-165 ─ C1 glycan E [NAG, NAG, MAN...]
+
+protein B ── sequence(A16 placeholder) + modification(AIB @ 16) + MSA
+
+bond graph ── protein↔glycan attachments + glycan↔glycan linkages</pre>
+    <p class="warn">Residue positions are one-based in configuration/backend inputs. ESMFold2 runtime objects convert positions to zero-based indices internally.</p>
+  </section>
+
+  <section>
+    <h2>06 // backend adapters</h2>
+    <table>
+      <thead><tr><th>Adapter</th><th>Input</th><th>MSA behavior</th><th>Runtime</th></tr></thead>
+      <tbody>
+        <tr><td>Boltz2</td><td><code>input.yaml</code><br>CCD ligands + constraints</td><td>A3M paths, <code>empty</code>, or <code>--use_msa_server</code></td><td><code>boltz predict</code></td></tr>
+        <tr><td>ESMFold2</td><td><code>esmfold2_input.json</code><br>entities + named bonds</td><td>Load A3M into <code>MSA</code> object or use sequence-only mode</td><td>Python API + diffusion loop</td></tr>
+        <tr><td>AlphaFold 3</td><td><code>alphafold3_input.json</code><br>AF3 dialect + bondedAtomPairs</td><td>Empty fields or external <code>unpairedMsaPath</code></td><td><code>run_alphafold.py</code></td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section>
+    <h2>07 // runtime sequence</h2>
+    <pre>workflow.py run --job-dir JOB
+  │
+  ├─ read resolved_settings.json
+  │
+  ├─ run_local_msa()                 [only if msa.source == local]
+  │    ├─ reuse complete files
+  │    └─ colabfold_search → msas/*.a3m
+  │
+  └─ dispatch backend
+       ├─ run_boltz()
+       ├─ run_esmfold2()
+       └─ run_af3()
+            │
+            └─ assert expected structure output exists</pre>
+    <p>For ESMFold2, <code>diffusion_samples</code> is the total requested output count; <code>max_parallel_samples</code> controls batch size and peak GPU memory.</p>
+  </section>
+
+  <section>
+    <h2>08 // prepared-job contract</h2>
+    <div class="tree">prepared_job/
+├── settings.json              # original request
+├── submission.json            # deployment profile snapshot
+├── effective_settings.json    # merged configuration
+├── resolved_settings.json     # normalized source of truth
+├── input.yaml | *_input.json  # native backend input
+├── msa_queries.fasta          # local alignment queries, when required
+├── msas/                      # generated/reused alignments
+├── workflow.py                # portable runner
+├── run.sbatch                 # scheduler wrapper
+└── results/                   # predictor output</div>
+  </section>
+
+  <section>
+    <h2>09 // operator commands</h2>
+    <div class="grid">
+      <pre># prepare
+python sweetspot_workflow.py prepare \
+  --settings job.json \
+  --outdir prepared_job
+
+# inspect
+less prepared_job/resolved_settings.json
+less prepared_job/input.yaml</pre>
+      <pre># direct execution
+python prepared_job/workflow.py run \
+  --job-dir prepared_job
+
+# cluster execution
+cd prepared_job
+sbatch run.sbatch</pre>
+    </div>
+  </section>
+
+  <section>
+    <h2>10 // test surface</h2>
+    <div class="grid">
+      <article class="card"><h3 class="ok">Unit tests</h3><p>Chain allocation, multirecord FASTA, glycan expansion, AIB mapping, backend fields, MSA planning/conversion, cache resolution, Slurm generation.</p></article>
+      <article class="card"><h3 class="ok">Schema tests</h3><p>All committed JSON examples and the root submission profile validate before preparation.</p></article>
+      <article class="card"><h3 class="ok">Preparation tests</h3><p>Every example resolves and emits the expected backend input without requiring GPU dependencies.</p></article>
+      <article class="card"><h3 class="pink">Runtime smoke tests</h3><p>Run one real cluster job per backend/environment before freezing a deployment release.</p></article>
+    </div>
+  </section>
+
+  <footer>Sweetspot developer workflow · <a href="pipeline_overview.html">open full presentation</a></footer>
+</main>
+</body>
+</html>

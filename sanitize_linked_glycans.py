@@ -23,7 +23,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(
         description="Condense predictor-emitted CCD glycans into GLYCAM/OpenMM-ready linked glycans."
     )
-    parser.add_argument("input_pdb", help="Boltz/AF3/RFAA PDB to sanitize.")
+    parser.add_argument("input_pdb", help="Boltz/AF3 PDB to sanitize.")
     parser.add_argument(
         "-m",
         "--manifest",

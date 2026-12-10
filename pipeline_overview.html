@@ -1,0 +1,503 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sweetspot Pipeline Overview</title>
+  <style>
+    :root {
+      --ink: #16211d;
+      --muted: #58655f;
+      --paper: #f4f0e7;
+      --card: rgba(255, 255, 255, 0.82);
+      --green: #1f6b52;
+      --green-2: #84b59f;
+      --orange: #e47d45;
+      --yellow: #f3c969;
+      --blue: #4f7cac;
+      --line: rgba(22, 33, 29, 0.14);
+      --shadow: 0 18px 50px rgba(35, 51, 44, 0.11);
+    }
+
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      color: var(--ink);
+      background:
+        radial-gradient(circle at 12% 12%, rgba(243, 201, 105, .22), transparent 25rem),
+        radial-gradient(circle at 88% 35%, rgba(132, 181, 159, .25), transparent 30rem),
+        var(--paper);
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      line-height: 1.5;
+    }
+
+    a { color: inherit; }
+    code, pre { font-family: "SFMono-Regular", Consolas, "Liberation Mono", monospace; }
+    code { color: #174f3e; }
+
+    .progress {
+      position: fixed;
+      z-index: 20;
+      inset: 0 0 auto;
+      height: 5px;
+      background: linear-gradient(90deg, var(--orange), var(--yellow), var(--green-2));
+      transform: scaleX(0);
+      transform-origin: left;
+    }
+
+    .topbar {
+      position: fixed;
+      z-index: 10;
+      top: 18px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: min(1080px, calc(100% - 32px));
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 20px;
+      padding: 10px 14px;
+      border: 1px solid rgba(255,255,255,.72);
+      border-radius: 18px;
+      background: rgba(244, 240, 231, .78);
+      box-shadow: 0 10px 30px rgba(35,51,44,.08);
+      backdrop-filter: blur(16px);
+    }
+
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 800; }
+    .brand img { width: 38px; height: 38px; object-fit: cover; border-radius: 10px; }
+    .nav { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+    .nav a {
+      text-decoration: none;
+      color: var(--muted);
+      font-size: 13px;
+      font-weight: 700;
+      padding: 7px 10px;
+      border-radius: 999px;
+    }
+    .nav a:hover { background: white; color: var(--green); }
+
+    main { width: min(1180px, calc(100% - 34px)); margin: auto; }
+    section {
+      min-height: 92vh;
+      padding: 110px 0 72px;
+      display: grid;
+      align-content: center;
+    }
+
+    .eyebrow {
+      margin: 0 0 12px;
+      color: var(--orange);
+      font-size: 13px;
+      font-weight: 900;
+      letter-spacing: .16em;
+      text-transform: uppercase;
+    }
+    h1, h2, h3 { margin-top: 0; line-height: 1.08; letter-spacing: -.035em; }
+    h1 { max-width: 920px; margin-bottom: 26px; font-size: clamp(52px, 8vw, 104px); }
+    h2 { margin-bottom: 18px; font-size: clamp(38px, 5vw, 66px); }
+    h3 { margin-bottom: 9px; font-size: 22px; }
+    .lede { max-width: 820px; color: var(--muted); font-size: clamp(19px, 2vw, 26px); }
+    .accent { color: var(--green); }
+    .orange { color: var(--orange); }
+
+    .hero { grid-template-columns: 1.25fr .75fr; gap: 50px; align-items: center; }
+    .hero-logo {
+      width: min(100%, 430px);
+      justify-self: end;
+      filter: drop-shadow(0 25px 35px rgba(31,107,82,.15));
+    }
+    .chips { display: flex; flex-wrap: wrap; gap: 9px; margin-top: 32px; }
+    .chip {
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      background: rgba(255,255,255,.64);
+      padding: 8px 13px;
+      color: var(--muted);
+      font-size: 14px;
+      font-weight: 750;
+    }
+
+    .grid { display: grid; gap: 18px; }
+    .grid.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .grid.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .card {
+      position: relative;
+      overflow: hidden;
+      padding: 25px;
+      border: 1px solid rgba(255,255,255,.75);
+      border-radius: 24px;
+      background: var(--card);
+      box-shadow: var(--shadow);
+    }
+    .card p { margin: 0; color: var(--muted); }
+    .card .num {
+      display: inline-grid;
+      width: 36px;
+      height: 36px;
+      margin-bottom: 18px;
+      place-items: center;
+      border-radius: 11px;
+      background: var(--ink);
+      color: white;
+      font-weight: 900;
+    }
+    .card.green { border-top: 5px solid var(--green); }
+    .card.orange { border-top: 5px solid var(--orange); color: var(--ink); }
+    .card.blue { border-top: 5px solid var(--blue); }
+
+    .flow {
+      display: grid;
+      grid-template-columns: 1fr 42px 1fr 42px 1fr 42px 1fr;
+      gap: 10px;
+      align-items: stretch;
+      margin-top: 36px;
+    }
+    .flow-node {
+      min-height: 160px;
+      padding: 22px;
+      border-radius: 22px;
+      background: white;
+      border: 1px solid var(--line);
+      box-shadow: var(--shadow);
+    }
+    .flow-node strong { display: block; margin-bottom: 10px; font-size: 20px; }
+    .flow-node span { color: var(--muted); font-size: 14px; }
+    .arrow { display: grid; place-items: center; color: var(--orange); font-size: 30px; font-weight: 900; }
+
+    .split { display: grid; grid-template-columns: .9fr 1.1fr; gap: 28px; align-items: start; }
+    .codebox {
+      overflow: auto;
+      margin: 0;
+      padding: 22px;
+      border-radius: 22px;
+      background: #15221d;
+      color: #e7f2ec;
+      box-shadow: var(--shadow);
+      font-size: 14px;
+      line-height: 1.55;
+    }
+    .codebox .key { color: #9fd7be; }
+    .codebox .str { color: #f5cf7b; }
+    .codebox .bool { color: #f29967; }
+
+    .branches {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 18px;
+      margin-top: 32px;
+    }
+    .backend { min-height: 285px; }
+    .backend .tag {
+      display: inline-block;
+      margin-bottom: 25px;
+      padding: 7px 11px;
+      border-radius: 10px;
+      color: white;
+      background: var(--green);
+      font-size: 12px;
+      font-weight: 900;
+      letter-spacing: .08em;
+    }
+    .backend ul { padding-left: 18px; color: var(--muted); }
+    .backend li { margin: 8px 0; }
+
+    .decision {
+      display: grid;
+      grid-template-columns: 1fr auto 1fr auto 1fr;
+      gap: 16px;
+      align-items: center;
+      margin-top: 34px;
+    }
+    .decision .choice { min-height: 210px; }
+    .decision .or { font-weight: 900; color: var(--orange); }
+
+    .molecule {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 11px;
+      margin: 20px 0;
+    }
+    .sugar, .residue {
+      display: grid;
+      place-items: center;
+      width: 70px;
+      height: 70px;
+      border-radius: 18px;
+      color: white;
+      font-weight: 900;
+      box-shadow: 0 10px 20px rgba(31,107,82,.18);
+    }
+    .sugar { background: var(--green); transform: rotate(4deg); }
+    .residue { background: var(--orange); border-radius: 50%; }
+    .bond { width: 34px; height: 3px; background: var(--ink); opacity: .35; }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      overflow: hidden;
+      border-radius: 18px;
+      background: rgba(255,255,255,.8);
+      box-shadow: var(--shadow);
+    }
+    th, td { padding: 16px 18px; border-bottom: 1px solid var(--line); text-align: left; }
+    th { color: white; background: var(--green); font-size: 13px; letter-spacing: .06em; text-transform: uppercase; }
+    tr:last-child td { border-bottom: 0; }
+    td { color: var(--muted); }
+    td:first-child { color: var(--ink); font-weight: 800; }
+
+    .metric-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 18px; margin-top: 30px; }
+    .metric { text-align: center; }
+    .metric strong { display: block; color: var(--green); font-size: clamp(42px, 5vw, 72px); line-height: 1; }
+    .metric span { display: block; margin-top: 10px; color: var(--muted); font-weight: 700; }
+
+    .command { margin-top: 24px; }
+    .command pre { white-space: pre-wrap; }
+    .callout {
+      margin-top: 22px;
+      padding: 18px 20px;
+      border-left: 5px solid var(--orange);
+      border-radius: 0 16px 16px 0;
+      background: rgba(255,255,255,.68);
+      color: var(--muted);
+    }
+
+    footer { padding: 40px 0 80px; color: var(--muted); text-align: center; }
+
+    @media (max-width: 900px) {
+      .topbar { position: static; transform: none; margin: 12px auto 0; }
+      .nav { display: none; }
+      section { min-height: auto; padding: 80px 0 50px; }
+      .hero, .split { grid-template-columns: 1fr; }
+      .hero-logo { justify-self: start; max-width: 280px; order: -1; }
+      .grid.three, .branches, .metric-row { grid-template-columns: 1fr 1fr; }
+      .flow { grid-template-columns: 1fr; }
+      .arrow { transform: rotate(90deg); }
+      .decision { grid-template-columns: 1fr; }
+      .decision .or { text-align: center; }
+    }
+    @media (max-width: 600px) {
+      main { width: min(100% - 22px, 1180px); }
+      .grid.two, .grid.three, .branches, .metric-row { grid-template-columns: 1fr; }
+      h1 { font-size: 48px; }
+      th, td { padding: 12px 10px; font-size: 13px; }
+    }
+    @media print {
+      .topbar, .progress { display: none; }
+      body { background: white; }
+      section { min-height: 100vh; break-after: page; padding: 55px 0; }
+      .card, table, .codebox, .flow-node { box-shadow: none; }
+    }
+  </style>
+</head>
+<body>
+  <div class="progress" id="progress"></div>
+  <header class="topbar">
+    <div class="brand"><img src="sweetspot.png" alt="Sweetspot"><span>Sweetspot pipeline</span></div>
+    <nav class="nav" aria-label="Presentation sections">
+      <a href="#why">Why</a><a href="#flow">Flow</a><a href="#config">Config</a>
+      <a href="#backends">Backends</a><a href="#biology">Biology</a>
+      <a href="#validation">Validation</a><a href="#run">Run</a>
+    </nav>
+  </header>
+
+  <main>
+    <section class="hero" id="top">
+      <div>
+        <p class="eyebrow">Structure prediction, made reproducible</p>
+        <h1>One input.<br><span class="accent">Three backends.</span><br>Inspectable science.</h1>
+        <p class="lede">Sweetspot turns concise molecular intent into portable Boltz2, ESMFold2, and AlphaFold 3 jobs—with glycans, MSAs, ligands, ions, and modified residues resolved explicitly.</p>
+        <div class="chips">
+          <span class="chip">JSON-driven</span><span class="chip">Slurm-ready</span>
+          <span class="chip">Man5 / Man9</span><span class="chip">AIB &amp; NCAAs</span>
+          <span class="chip">Local or server MSA</span>
+        </div>
+      </div>
+      <img class="hero-logo" src="sweetspot.png" alt="Sweetspot logo">
+    </section>
+
+    <section id="why">
+      <p class="eyebrow">The challenge</p>
+      <h2>Complex inputs create <span class="orange">fragile workflows</span></h2>
+      <p class="lede">Predictors speak different schemas, clusters require local paths, and biologically important details are easy to lose between preparation and execution.</p>
+      <div class="grid three" style="margin-top:34px">
+        <article class="card orange"><span class="num">1</span><h3>Scientific intent</h3><p>Which chains, glycans, ligands, ions, modifications, sites, and sample counts belong in the experiment?</p></article>
+        <article class="card blue"><span class="num">2</span><h3>Machine reality</h3><p>Which environment, GPU resource, cache, MSA executable, and database exist on this cluster?</p></article>
+        <article class="card green"><span class="num">3</span><h3>Backend dialects</h3><p>How should the same system be expressed correctly for Boltz2, ESMFold2, or AlphaFold 3?</p></article>
+      </div>
+    </section>
+
+    <section id="flow">
+      <p class="eyebrow">End-to-end architecture</p>
+      <h2>A small, auditable preparation pipeline</h2>
+      <div class="flow">
+        <div class="flow-node"><strong>1 · Define</strong><span>FASTA/SMILES inputs plus a concise scientific job JSON.</span></div>
+        <div class="arrow">→</div>
+        <div class="flow-node"><strong>2 · Resolve</strong><span>Allocate chains, detect sites, expand glycans, map NCAAs, and plan MSAs.</span></div>
+        <div class="arrow">→</div>
+        <div class="flow-node"><strong>3 · Translate</strong><span>Write native backend input and a portable execution directory.</span></div>
+        <div class="arrow">→</div>
+        <div class="flow-node"><strong>4 · Execute</strong><span>Run locally or submit the exact same prepared job through Slurm.</span></div>
+      </div>
+      <div class="callout"><strong>Separation of concerns:</strong> scientific choices live in the job JSON; cluster resources, environments, caches, and MSA paths live in the shared <code>submission.json</code>.</div>
+    </section>
+
+    <section id="config">
+      <p class="eyebrow">Concise input</p>
+      <h2>Describe intent—<span class="accent">not plumbing</span></h2>
+      <div class="split">
+        <div>
+          <p class="lede">A job specifies molecules and scientific controls. Defaults keep routine input short; the resolved file preserves every implied decision.</p>
+          <div class="grid two" style="margin-top:28px">
+            <article class="card"><h3>Human-facing</h3><p><code>settings.json</code><br>Small, readable, reviewable.</p></article>
+            <article class="card"><h3>Fully expanded</h3><p><code>resolved_settings.json</code><br>Chains, bonds, MSAs, defaults.</p></article>
+          </div>
+        </div>
+        <pre class="codebox"><span class="key">{
+  "name"</span>: <span class="str">"target_binder_man9"</span>,
+  <span class="key">"backend"</span>: <span class="str">"boltz2"</span>,
+  <span class="key">"proteins"</span>: [
+    {
+      <span class="key">"fasta"</span>: <span class="str">"target.fasta"</span>,
+      <span class="key">"chains"</span>: [<span class="str">"A"</span>],
+      <span class="key">"glycosylation"</span>: {
+        <span class="key">"enabled"</span>: <span class="bool">true</span>,
+        <span class="key">"sites"</span>: <span class="str">"auto"</span>,
+        <span class="key">"glycan"</span>: <span class="str">"man9"</span>,
+        <span class="key">"tree"</span>: <span class="str">"branched"</span>
+      }
+    },
+    {<span class="key">"fasta"</span>: <span class="str">"binder.fasta"</span>, <span class="key">"chains"</span>: [<span class="str">"B"</span>]}
+  ],
+  <span class="key">"align"</span>: <span class="str">"local"</span>,
+  <span class="key">"prediction"</span>: {<span class="key">"diffusion_samples"</span>: 20}
+}</pre>
+      </div>
+    </section>
+
+    <section id="backends">
+      <p class="eyebrow">Adapter layer</p>
+      <h2>One resolved system, three native outputs</h2>
+      <div class="branches">
+        <article class="card backend green"><span class="tag">BOLTZ2</span><h3><code>input.yaml</code></h3><ul><li>CCD glycans and ligands</li><li>Explicit atom-level bonds</li><li>Local A3M or MSA server</li><li>Diffusion and recycling controls</li></ul></article>
+        <article class="card backend orange"><span class="tag" style="background:var(--orange)">ESMFOLD2</span><h3><code>esmfold2_input.json</code></h3><ul><li>Protein and atom-tokenized ligands</li><li>Optional local A3M</li><li>Sequence-only mode</li><li>Batched diffusion sampling</li></ul></article>
+        <article class="card backend blue"><span class="tag" style="background:var(--blue)">ALPHAFOLD 3</span><h3><code>alphafold3_input.json</code></h3><ul><li>Native AF3 dialect</li><li>CCD/SMILES ligands</li><li>PTM field translation</li><li>Bonded atom pairs</li></ul></article>
+      </div>
+    </section>
+
+    <section id="msa">
+      <p class="eyebrow">Alignment policy</p>
+      <h2>MSA behavior is an explicit decision</h2>
+      <div class="decision">
+        <article class="card choice green"><h3>Local</h3><p><code>"align": "local"</code></p><p style="margin-top:12px">Use configured ColabFold/MMseqs databases. Identical sequences reuse one A3M.</p></article>
+        <div class="or">OR</div>
+        <article class="card choice orange"><h3>Server</h3><p><code>"align": "server"</code></p><p style="margin-top:12px">Delegate MSA generation to Boltz2's configured server.</p></article>
+        <div class="or">OR</div>
+        <article class="card choice blue"><h3>None</h3><p><code>"align": false</code></p><p style="margin-top:12px">Run sequence-only inference—especially useful for ESMFold2 comparisons.</p></article>
+      </div>
+      <div class="callout">Local Boltz heteromers currently follow the established cluster behavior: one independent A3M per unique protein sequence. These alignments are unpaired.</div>
+    </section>
+
+    <section id="biology">
+      <p class="eyebrow">Biological detail</p>
+      <h2>Glycans and NCAAs remain first-class</h2>
+      <div class="grid two">
+        <article class="card green">
+          <h3>Branched Man9 glycosylation</h3>
+          <p>Detect canonical N-X-S/T sequons, build one CCD glycan entity per site, and emit protein–glycan plus glycan–glycan bonds.</p>
+          <div class="molecule" aria-label="Simplified glycan diagram">
+            <div class="residue">ASN</div><div class="bond"></div><div class="sugar">NAG</div><div class="bond"></div><div class="sugar">NAG</div><div class="bond"></div><div class="sugar">MAN</div>
+          </div>
+          <p><code>"glycan": "man9", "tree": "branched"</code></p>
+        </article>
+        <article class="card orange">
+          <h3>Noncanonical amino acids</h3>
+          <p>Use <code>X</code> in FASTA, substitute a canonical MSA placeholder, then preserve the intended chemistry as a one-based CCD modification.</p>
+          <div class="molecule" aria-label="AIB modification diagram">
+            <div class="residue">X16</div><div class="bond"></div><div class="sugar" style="background:var(--orange)">AIB</div>
+          </div>
+          <p><code>"ccds": ["AIB"], "base_residue": "A"</code></p>
+        </article>
+      </div>
+    </section>
+
+    <section id="artifacts">
+      <p class="eyebrow">Traceability</p>
+      <h2>Every preparation decision is inspectable</h2>
+      <table>
+        <thead><tr><th>Artifact</th><th>What it answers</th></tr></thead>
+        <tbody>
+          <tr><td>settings.json</td><td>What did the user request?</td></tr>
+          <tr><td>submission.json</td><td>Which cluster profile and environment were used?</td></tr>
+          <tr><td>effective_settings.json</td><td>What did job settings plus shared defaults produce?</td></tr>
+          <tr><td>resolved_settings.json</td><td>Which chains, sites, CCDs, bonds, MSA paths, and defaults were resolved?</td></tr>
+          <tr><td>Backend input</td><td>What exactly will the predictor parse?</td></tr>
+          <tr><td>workflow.py + run.sbatch</td><td>How can the same prepared job run locally or on Slurm?</td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section id="validation">
+      <p class="eyebrow">Deployment validation</p>
+      <h2>A six-job comparison matrix</h2>
+      <div class="metric-row">
+        <div class="card metric"><strong>2</strong><span>binder chemistries</span></div>
+        <div class="card metric"><strong>2</strong><span>prediction backends</span></div>
+        <div class="card metric"><strong>3</strong><span>Man9 sites per job</span></div>
+        <div class="card metric"><strong>20</strong><span>samples per job</span></div>
+      </div>
+      <table style="margin-top:28px">
+        <thead><tr><th>Backend</th><th>Binder</th><th>Alignment</th><th>Glycan</th></tr></thead>
+        <tbody>
+          <tr><td>Boltz2</td><td>Standard A16</td><td>Local A3M</td><td>3 × branched Man9</td></tr>
+          <tr><td>Boltz2</td><td>AIB16</td><td>Local A3M</td><td>3 × branched Man9</td></tr>
+          <tr><td>ESMFold2</td><td>Standard A16</td><td>Local A3M</td><td>3 × branched Man9</td></tr>
+          <tr><td>ESMFold2</td><td>AIB16</td><td>Local A3M</td><td>3 × branched Man9</td></tr>
+          <tr><td>ESMFold2</td><td>Standard A16</td><td>None</td><td>3 × branched Man9</td></tr>
+          <tr><td>ESMFold2</td><td>AIB16</td><td>None</td><td>3 × branched Man9</td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section id="run">
+      <p class="eyebrow">Operator workflow</p>
+      <h2>Prepare once. Inspect. Run anywhere.</h2>
+      <div class="grid two">
+        <article class="card command"><h3>Prepare</h3><pre class="codebox">python sweetspot_workflow.py prepare \
+  --settings examples/workflow/job.json \
+  --outdir prepared_job</pre></article>
+        <article class="card command"><h3>Run or submit</h3><pre class="codebox">python prepared_job/workflow.py run \
+  --job-dir prepared_job
+
+# or
+cd prepared_job &amp;&amp; sbatch run.sbatch</pre></article>
+      </div>
+      <div class="callout"><strong>Operational guardrail:</strong> inspect <code>resolved_settings.json</code> and the native backend input before spending GPU time.</div>
+    </section>
+
+    <section id="takeaway">
+      <p class="eyebrow">Takeaway</p>
+      <h2>Sweetspot makes complex structure-prediction jobs <span class="accent">simple, explicit, and repeatable.</span></h2>
+      <div class="grid three" style="margin-top:36px">
+        <article class="card"><h3>Simple input</h3><p>Scientists specify intent without repeating machine configuration.</p></article>
+        <article class="card"><h3>Explicit biology</h3><p>Glycans, covalent bonds, modifications, ligands, and MSAs remain visible.</p></article>
+        <article class="card"><h3>Portable execution</h3><p>The same resolved job runs directly or through generated Slurm.</p></article>
+      </div>
+      <p class="lede" style="margin-top:40px"><strong>Next:</strong> complete one smoke prediction per backend, compare confidence and interface metrics, then freeze a versioned deployment profile.</p>
+    </section>
+  </main>
+
+  <footer>Sweetspot · Pipeline overview · Generated for internal presentation</footer>
+  <script>
+    const progress = document.getElementById('progress');
+    const updateProgress = () => {
+      const max = document.documentElement.scrollHeight - innerHeight;
+      progress.style.transform = `scaleX(${max > 0 ? scrollY / max : 0})`;
+    };
+    addEventListener('scroll', updateProgress, {passive: true});
+    updateProgress();
+  </script>
+</body>
+</html>

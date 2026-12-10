@@ -1,0 +1,56 @@
+{
+  "name": "af3_local_man9_smoke",
+  "backend": "alphafold3",
+  "align": false,
+  "proteins": [
+    {
+      "sequence": "ANVTAA",
+      "chains": [
+        "A"
+      ],
+      "glycosylation": {
+        "enabled": true,
+        "glycan": "man9",
+        "tree": "branched"
+      }
+    },
+    {
+      "sequence": "AAAA",
+      "chains": [
+        "B"
+      ],
+      "modifications": [
+        {
+          "position": 2,
+          "ccd": "AIB"
+        }
+      ]
+    }
+  ],
+  "ligands": [
+    {
+      "ccd": "HEM",
+      "chains": [
+        "L"
+      ]
+    },
+    {
+      "smiles": "CCO",
+      "chains": [
+        "M"
+      ]
+    }
+  ],
+  "ions": {
+    "mode": "explicit",
+    "species": [
+      {
+        "ccd": "MG",
+        "count": 1
+      }
+    ]
+  },
+  "prediction": {
+    "seed": 42
+  }
+}

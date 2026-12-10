@@ -1,0 +1,4 @@
+streamlit>=1.40,<2
+biopython
+pyyaml
+jsonschema>=4.18

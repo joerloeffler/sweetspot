@@ -1,0 +1,61 @@
+<style>
+:root {
+  --he: #d9ffff;
+  --ne: #b3e3f5;
+  --ar: #80d1e3;
+  --kr: #5cb8d1;
+  --xe: #429eb0;
+  --rn: #428296;
+  --surface: #101e29;
+  --edge: rgba(128, 209, 227, .15);
+}
+.stApp {
+  background: radial-gradient(ellipse at 92% 0%, rgba(66,158,176,.09), transparent 48%), #0a131c;
+}
+.block-container {max-width: 1440px; padding-top: 2rem; padding-bottom: 4rem;}
+[data-testid="stSidebar"] {
+  background: linear-gradient(165deg, #132735 0%, #0c1822 70%);
+  border-right: 1px solid var(--edge);
+}
+[data-testid="stSidebar"] h3 {color: var(--he); letter-spacing: -.04em;}
+h1 {color: var(--he); letter-spacing: -.055em; font-weight: 650 !important;}
+h2, h3 {letter-spacing: -.025em;}
+.eyebrow {color: var(--kr); font-size: .7rem; letter-spacing: .18em; font-weight: 600;}
+.hero {padding: 1rem 0 1.7rem; margin-bottom: 1.3rem; position: relative;}
+.hero::after {
+  content: ""; position: absolute; bottom: 0; left: 0; right: 0; height: 1px;
+  background: linear-gradient(90deg, var(--xe), rgba(66,130,150,.12), transparent);
+}
+.hero h1 {font-size: clamp(2.25rem, 4vw, 3.7rem); line-height: 1.12; margin: .5rem 0;}
+.hero p {color: #a2bac6; max-width: 650px; font-size: 1rem; line-height: 1.65; margin-bottom: 0;}
+[data-testid="stTabs"] [role="tablist"] {gap: .5rem; border-bottom: 1px solid var(--edge); padding-bottom: .5rem;}
+[data-testid="stTabs"] [role="tab"] {border-radius: 9px; padding: .65rem 1rem; color: #93adb9;}
+[data-testid="stTabs"] [role="tab"][aria-selected="true"] {color: var(--he); background: rgba(92,184,209,.1);}
+[data-testid="stTabs"] [data-baseweb="tab-highlight"] {background: var(--ar); height: 2px;}
+[data-testid="stExpander"] {border: 1px solid var(--edge); border-radius: 14px; background: rgba(16,30,41,.65);}
+[data-testid="stExpander"] summary {color: var(--ne);}
+[data-testid="stMetric"] {
+  background: linear-gradient(145deg, #142b38, #101e29);
+  border: 1px solid var(--edge); border-radius: 14px; padding: 18px;
+}
+[data-testid="stMetricLabel"] {color: #a2bac6;}
+[data-testid="stMetricValue"] {color: var(--ne); letter-spacing: -.04em;}
+[data-testid="stTextInput"] input, [data-testid="stNumberInput"] input,
+[data-testid="stTextArea"] textarea {border-radius: 9px;}
+.stButton button, .stDownloadButton button {
+  border-radius: 9px; border-color: rgba(66,130,150,.45); transition: border-color .15s, background .15s;
+}
+.stButton button:hover, .stDownloadButton button:hover {border-color: var(--kr);}
+.stButton button[kind="primary"], .stDownloadButton button[kind="primary"] {
+  background: linear-gradient(110deg, var(--ar), var(--kr)); border: 0; color: #091b23; font-weight: 650;
+}
+[data-testid="stCode"] {border: 1px solid var(--edge); border-radius: 12px;}
+@media (max-width: 760px) {
+  .block-container {padding-top: 1rem;}
+  [data-testid="stTabs"] [role="tab"] {padding: .5rem; font-size: .82rem;}
+  .hero {padding-top: .5rem;}
+}
+@media (prefers-reduced-motion: reduce) {
+  .stButton button, .stDownloadButton button {transition: none;}
+}
+</style>
